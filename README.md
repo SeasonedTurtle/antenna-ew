@@ -1,0 +1,7 @@
+# antenna-ew
+
+Antenna, radar and RCS projects, built step by step toward receive-only direction finding and beam steering.
+
+| Folder | What it is |
+|---|---|
+| [patch-5g8](patch-5g8/) | 5.8 GHz inset-fed microstrip patch on 1.6 mm FR4, simulated in openEMS (S11, impedance, gain pattern, far-field phase) |
