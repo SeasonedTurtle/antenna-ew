@@ -23,12 +23,12 @@ from openEMS.physical_constants import C0, EPS0
 
 # ---------------- design (mm) ----------------
 f0, fc = 5.8e9, 2.0e9          # center freq, excitation half-bandwidth
-sub_er, sub_tand, sub_h = 4.4, 0.02, 1.6   # FR4 (JLCPCB standard 1.6 mm)
+sub_er = float(os.environ.get("ER", 4.4)); sub_tand = float(os.environ.get("TAND", 0.02)); sub_h = float(os.environ.get("SUBH", 1.6))  # default FR4 1.6 mm
 patch_L = float(os.environ.get("PATCH_L", 10.45))  # resonant length (x)
-patch_W = 15.74                 # width (y)
+patch_W = float(os.environ.get("PATCH_W", 15.74))  # width (y)
 inset   = float(os.environ.get("INSET", 3.2))     # inset-feed depth
 gap     = 1.0                   # notch gap each side of feed
-feed_w  = 3.06                  # 50 ohm microstrip width on 1.6 mm FR4
+feed_w  = float(os.environ.get("FEED_W", 3.06))   # 50 ohm microstrip width
 sub_L, sub_W = 40.0, 40.0       # board size
 unit = 1e-3
 out = os.path.abspath(os.environ.get("OUT", "results"))
@@ -153,6 +153,6 @@ summary = (f"Resonance: {f_res/1e9:.3f} GHz, S11 = {s11_db[i]:.1f} dB\n"
            f"Realized gain: {10*np.log10(G):.2f} dBi\n"
            f"3 dB beamwidth: E-plane {hp(0):.0f} deg, H-plane {hp(1):.0f} deg\n"
            f"Geometry (mm): patch {patch_L} x {patch_W}, inset {inset}, gap {gap}, "
-           f"feed {feed_w}, board {sub_L} x {sub_W}, FR4 h={sub_h}\n")
+           f"feed {feed_w}, board {sub_L} x {sub_W}, substrate er={sub_er} tand={sub_tand} h={sub_h}\n")
 open(os.path.join(out, "summary.txt"), "w").write(summary)
 print(summary)

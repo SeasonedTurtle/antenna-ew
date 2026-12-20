@@ -35,3 +35,11 @@ Change the design without editing code: `PATCH_L=10.6 INSET=3.4 OUT=test python3
 - Deeper inset -> higher input resistance; 3.2 mm gave the best 50 ohm match.
 - Real FR4 permittivity varies (4.2-4.6), so the built board may land 0.1-0.2 GHz off.
   Measure with a NanoVNA and trim, or order a few boards with L = 10.3 / 10.45 / 10.6.
+
+## Rogers RO4350B version (1.52 mm, design Dk 3.66, tan d 0.0037)
+- Patch 11.85 x 16.94 mm, inset 4.0 mm, feed 3.34 mm, same 40 x 40 mm board
+- Resonance 5.795 GHz, S11 -37 dB, -10 dB bandwidth 5.720-5.870 GHz (150 MHz)
+- Radiation efficiency 87 %, realized gain 6.6 dBi (FR4: 58 %, 4.6 dBi)
+- Run: `ER=3.66 TAND=0.0037 SUBH=1.524 PATCH_W=16.94 FEED_W=3.34 PATCH_L=11.85 INSET=4.0 OUT=results_rogers python3 patch_5g8.py`
+
+See `fr4_vs_rogers_s11.png` and the math reference in `../docs/antenna_math.pdf`.

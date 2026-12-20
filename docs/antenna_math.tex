@@ -1,0 +1,433 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage[most]{tcolorbox}
+\usepackage{xurl}
+\usepackage[hidelinks,colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\sisetup{per-mode=symbol}
+
+\newtcolorbox{ex}[1]{colback=blue!3,colframe=blue!45!black,fonttitle=\bfseries,title={Worked example: #1},breakable,boxrule=0.6pt,arc=2pt}
+\newtcolorbox{why}{colback=green!4,colframe=green!40!black,boxrule=0.5pt,arc=2pt,breakable}
+\newcommand{\dB}{\,\text{dB}}
+
+\title{5.8\,GHz Patch Antenna: Bandwidth, LNA, and Substrate Math\\[4pt]\large Reference for the \texttt{antenna-ew} project}
+\author{}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+\vspace{-2em}
+
+\noindent Every worked example follows the same order: the formula, what each variable is and its value, the numbers plugged in, and why the step matters. Simulated numbers come from the openEMS runs in the repo (FR4 1.6\,mm and Rogers RO4350B 1.52\,mm, both tuned to 5.8\,GHz).
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Simulated result & FR4 (\(\varepsilon_r=4.4\), \(\tan\delta=0.02\)) & RO4350B (\(\varepsilon_r=3.66\), \(\tan\delta=0.0037\)) \\
+\midrule
+Patch \(L \times W\) & \SI{10.45}{} \(\times\) \SI{15.74}{mm} & \SI{11.85}{} \(\times\) \SI{16.94}{mm} \\
+Inset depth / feed width & \SI{3.2}{mm} / \SI{3.06}{mm} & \SI{4.0}{mm} / \SI{3.34}{mm} \\
+Resonance, \(S_{11}\) & \SI{5.805}{GHz}, \SI{-36}{dB} & \SI{5.795}{GHz}, \SI{-37}{dB} \\
+\(-10\)\,dB bandwidth & \SI{230}{MHz} (3.96\%) & \SI{150}{MHz} (2.59\%) \\
+Directivity & \SI{7.0}{dBi} & \SI{7.2}{dBi} \\
+Radiation efficiency & 58\% & 87\% \\
+Realized gain & \SI{4.6}{dBi} & \SI{6.6}{dBi} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{fr4_vs_rogers_s11.png}
+\caption{Same patch design on two substrates. Lower loss gives 2\,dB more gain but a narrower match.}
+\end{figure}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Where the bandwidth stands, and what to aim for}
+
+\subsection{Fractional bandwidth}
+Bandwidth is compared as a fraction of the center frequency, because a 100\,MHz band is wide at 1\,GHz and narrow at 10\,GHz.
+\begin{ex}{FR4 patch}
+\[
+\text{FBW} = \frac{f_H - f_L}{f_0}
+\]
+\(f_H = \SI{5.925}{GHz}\) and \(f_L = \SI{5.695}{GHz}\) are where \(S_{11}\) crosses \(-10\)\,dB; \(f_0 = \SI{5.805}{GHz}\) is the resonance.
+\[
+\text{FBW} = \frac{5.925 - 5.695}{5.805} = 0.0396 = 3.96\%
+\]
+The Rogers patch gives \((5.870-5.720)/5.795 = 2.59\%\).
+
+\textbf{Why:} the 5.8\,GHz ISM band is 5.725--5.875\,GHz, which is \SI{150}{MHz} or 2.6\%. The Rogers patch covers it with zero margin.
+\end{ex}
+
+\subsection{Manufacturing tolerance eats bandwidth}
+The resonance moves when the board's permittivity is not exactly what you designed for.
+\begin{ex}{frequency shift from \(\varepsilon_r\) tolerance}
+\[
+f_0 \propto \frac{1}{\sqrt{\varepsilon_{\text{eff}}}} \quad\Rightarrow\quad \frac{\Delta f}{f_0} \approx -\frac{1}{2}\,\frac{\Delta\varepsilon_r}{\varepsilon_r}
+\]
+FR4: \(\varepsilon_r = 4.4\), tolerance \(\Delta\varepsilon_r \approx \pm 0.2\). RO4350B: \(\varepsilon_r = 3.66\), tolerance \(\pm 0.05\) (Rogers datasheet).
+\[
+\text{FR4: } \Delta f \approx \tfrac{1}{2}\cdot\tfrac{0.2}{4.4}\cdot \SI{5800}{MHz} = \pm\SI{132}{MHz}
+\qquad
+\text{Rogers: } \Delta f \approx \tfrac{1}{2}\cdot\tfrac{0.05}{3.66}\cdot\SI{5800}{MHz} = \pm\SI{40}{MHz}
+\]
+\textbf{Why:} the FR4 board can shift by more than half its own bandwidth. That is why you ordered three patch lengths. On Rogers the shift is small, but the band is so narrow that \SI{40}{MHz} still pushes an edge of the ISM band out.
+\end{ex}
+
+\subsection{Targets}
+\begin{center}
+\begin{tabular}{@{}p{3.3cm}p{2.7cm}p{2.2cm}p{6.3cm}@{}}
+\toprule
+Use & Band & FBW & How to get there \\
+\midrule
+Single 5.8\,GHz link & 5.725--5.875\,GHz & \(\geq 5\%\) & 150\,MHz band plus tolerance margin. Thicker or foam/air substrate, or a stacked patch. \\
+Phase 2--3 DF array & 5.8\,GHz channel & same & Patch is fine; elements must be identical in phase. \\
+EW receive (realistic) & 2--6\,GHz & 100\% (3:1) & PCB Vivaldi; matches the Pluto SDR's tuning range. \\
+EW receive (industry ES) & 2--18\,GHz & 160\% (9:1) & Vivaldi, spiral, or horn; needs Rogers/PTFE and careful feeds. \\
+\bottomrule
+\end{tabular}
+\end{center}
+A patch is a resonator, so it will never reach the EW rows. Keep it as the calibrated reference element, and move to a Vivaldi (a traveling-wave antenna, not a resonator) for wideband work. Wide antenna bandwidth is then controlled by filters (Section~\ref{sec:lna}).
+
+%=====================================================================
+\section{Why the bandwidth is what it is: Q and efficiency}
+
+\subsection{Bandwidth from Q}
+A resonator stores energy and leaks it. Q is stored energy over energy lost per cycle; a high Q means a sharp, narrow resonance.
+\begin{ex}{Q of the FR4 patch}
+\[
+\text{FBW} = \frac{S-1}{Q\sqrt{S}} \quad\Rightarrow\quad Q = \frac{S-1}{\text{FBW}\sqrt{S}}
+\]
+\(S\) is the VSWR at the band edge: \(-10\)\,dB return loss gives \(|\Gamma| = 10^{-10/20} = 0.316\) and \(S = (1+0.316)/(1-0.316) = 1.925\). FBW \(= 0.0396\).
+\[
+Q = \frac{0.925}{0.0396 \cdot \sqrt{1.925}} = \frac{0.667}{0.0396} = 16.8
+\]
+Rogers: \(Q = 0.667/0.0259 = 25.8\).
+
+\textbf{Why:} it explains the trade-off in the figure. Losses are a leak; plugging the leak (Rogers) raises Q, which narrows the bandwidth.
+\end{ex}
+
+\subsection{Splitting Q into radiation and loss}
+\[
+\frac{1}{Q} = \frac{1}{Q_{\text{rad}}} + \frac{1}{Q_d} + \frac{1}{Q_c}, \qquad Q_d = \frac{1}{\tan\delta}, \qquad e_{\text{rad}} = \frac{Q}{Q_{\text{rad}}}
+\]
+\begin{ex}{efficiency from material loss}
+\(Q_{\text{rad}}\) is radiation (what you want), \(Q_d\) is dielectric loss, \(Q_c\) is copper loss (openEMS treats copper as perfect, so \(Q_c = \infty\) in the simulation). From the FR4 run, \(Q_{\text{rad}} = Q/e = 16.8/0.58 = 29.0\); from the Rogers run, \(25.8/0.87 = 29.6\). Both give \(Q_{\text{rad}} \approx 29.5\): same geometry, same radiation. Ignoring \(Q_c\):
+\[
+e_{\text{rad}} \approx \frac{Q_d}{Q_d + Q_{\text{rad}}}
+\qquad
+\text{FR4: } \frac{50}{50+29.5} = 63\% \qquad \text{Rogers: } \frac{270}{270+29.5} = 90\%
+\]
+The simulation gave 58\% and 87\%.
+
+\textbf{Why:} one number, \(\tan\delta\), predicts most of the 2\,dB gain difference before any simulation is run.
+\end{ex}
+
+\subsection{Realized gain}
+\begin{ex}{gain from directivity}
+\[
+G = e_{\text{rad}}\,D, \qquad G_{\text{realized}} = (1-|\Gamma|^2)\,e_{\text{rad}}\,D
+\]
+\(D = \SI{7.02}{dBi} = 5.04\) (linear), \(e_{\text{rad}} = 0.58\), \(|\Gamma| \approx 0\) at resonance.
+\[
+G = 0.58 \cdot 5.04 = 2.92 = \SI{4.65}{dBi}
+\]
+\textbf{Why:} directivity is the shape of the beam; gain is the shape times how much power actually leaves. Realized gain also subtracts mismatch.
+\end{ex}
+
+\subsection{The size limit (Chu)}
+Any antenna that fits in a sphere of radius \(a\) has a minimum possible Q:
+\[
+Q_{\text{Chu}} = \frac{1}{(ka)^3} + \frac{1}{ka}, \qquad k = \frac{2\pi}{\lambda_0}
+\]
+For the Rogers patch, \(a\) is half its diagonal, \(\sqrt{11.85^2+16.94^2}/2 = \SI{10.3}{mm}\), and \(k = 2\pi/\SI{51.7}{mm} = \SI{121.5}{rad/m}\), so \(ka = 1.26\) and \(Q_{\text{Chu}} = 1.3\). The patch's Q of 26 is 20 times the limit: a thin cavity uses its volume poorly. Thicker substrates and air gaps lower Q, which is why they widen bandwidth.
+
+%=====================================================================
+\section{Patch design equations on both substrates}
+These are the transmission-line-model starting points; the simulation then tunes them.
+
+\begin{ex}{patch width}
+\[
+W = \frac{c}{2f_0}\sqrt{\frac{2}{\varepsilon_r+1}}
+\]
+\(c = \SI{3e8}{m/s}\), \(f_0 = \SI{5.8}{GHz}\).
+\[
+\text{FR4: } W = \SI{25.86}{mm}\cdot\sqrt{\tfrac{2}{5.4}} = \SI{15.74}{mm} \qquad
+\text{Rogers: } W = \SI{25.86}{mm}\cdot\sqrt{\tfrac{2}{4.66}} = \SI{16.94}{mm}
+\]
+\textbf{Why:} this width gives good radiation efficiency without exciting higher-order modes.
+\end{ex}
+
+\begin{ex}{effective permittivity}
+\[
+\varepsilon_{\text{eff}} = \frac{\varepsilon_r+1}{2} + \frac{\varepsilon_r-1}{2}\left(1+\frac{12h}{W}\right)^{-1/2}
+\]
+FR4: \(h = \SI{1.6}{mm}\), \(W = \SI{15.74}{mm}\). Rogers: \(h = \SI{1.524}{mm}\), \(W = \SI{16.94}{mm}\).
+\[
+\text{FR4: } 2.7 + 1.7\cdot(1+1.22)^{-1/2} = 3.84 \qquad \text{Rogers: } 2.33 + 1.33\cdot(1+1.08)^{-1/2} = 3.25
+\]
+\textbf{Why:} part of the field is in air, so the wave sees a mix of air and board.
+\end{ex}
+
+\begin{ex}{fringing extension and length}
+\[
+\Delta L = 0.412\,h\,\frac{(\varepsilon_{\text{eff}}+0.3)(W/h+0.264)}{(\varepsilon_{\text{eff}}-0.258)(W/h+0.8)}
+\]
+\[
+L = \frac{c}{2f_0\sqrt{\varepsilon_{\text{eff}}}} - 2\Delta L
+\]
+\begin{align*}
+\text{FR4: } & \Delta L = \SI{0.72}{mm}, & L &= 13.19 - 1.45 = \SI{11.75}{mm}\\
+\text{Rogers: } & \Delta L = \SI{0.71}{mm}, & L &= 14.34 - 1.42 = \SI{12.92}{mm}
+\end{align*}
+Simulation-tuned lengths: \SI{10.45}{mm} (FR4) and \SI{11.85}{mm} (Rogers). The inset notch adds capacitance and pulls the frequency down by about 10\%, which these formulas do not include.
+
+\textbf{Why:} the patch is half a guided wavelength long, minus the electrical length the fringing fields add at each end.
+\end{ex}
+
+\begin{ex}{inset depth for 50 \(\Omega\)}
+\[
+R_{\text{in}}(y_0) = R_{\text{edge}}\cos^2\!\left(\frac{\pi y_0}{L}\right) \quad\Rightarrow\quad y_0 = \frac{L}{\pi}\arccos\sqrt{\frac{50}{R_{\text{edge}}}}
+\]
+\(R_{\text{edge}}\) is the resistance at the patch edge (about \SI{317}{\ohm} for the FR4 design from the cavity model), \(y_0\) is the inset depth.
+\[
+y_0 = \frac{11.75}{\pi}\arccos\sqrt{\frac{50}{317}} = \SI{4.3}{mm}\;\text{(analytic)}, \qquad \SI{3.2}{mm}\;\text{(simulated)}
+\]
+\textbf{Why:} the voltage is maximum at the edge and zero at the center, so the impedance falls from hundreds of ohms to zero; the notch taps in where it is 50\,\(\Omega\).
+\end{ex}
+
+%=====================================================================
+\section{The feed line}
+\begin{ex}{dielectric loss of the 50\,\(\Omega\) line}
+\[
+\alpha_d = \frac{k_0\,\varepsilon_r(\varepsilon_{\text{eff}}-1)\tan\delta}{2\sqrt{\varepsilon_{\text{eff}}}(\varepsilon_r-1)} \;\; [\text{Np/m}], \qquad \times 8.686 \to \text{dB/m}
+\]
+\(k_0 = 2\pi f/c = \SI{121.5}{rad/m}\). For the line itself, \(\varepsilon_{\text{eff}} = 3.33\) on FR4 (\(w = \SI{3.06}{mm}\)) and 2.85 on Rogers (\(w = \SI{3.34}{mm}\)).
+\[
+\text{FR4: } \SI{1.74}{dB} \text{ per } \SI{10}{cm} \qquad \text{Rogers: } \SI{0.29}{dB} \text{ per } \SI{10}{cm}
+\]
+\textbf{Why:} it matters little for one patch with a short feed, but a lot for an array with a corporate feed network or a filter on the same board. Every dB lost before the LNA adds directly to noise figure (Section~\ref{sec:friis}).
+\end{ex}
+
+%=====================================================================
+\section{Measuring the antenna with a VNA}
+
+\subsection{\(S_{11}\), VSWR, and mismatch loss}
+\[
+|\Gamma| = 10^{S_{11}/20}, \qquad \text{VSWR} = \frac{1+|\Gamma|}{1-|\Gamma|}, \qquad
+\text{ML} = -10\log_{10}\!\left(1-|\Gamma|^2\right)
+\]
+\begin{ex}{what \(-10\)\,dB actually costs}
+\(S_{11} = -10\)\,dB, so \(|\Gamma| = 0.316\).
+\[
+\text{ML} = -10\log_{10}(1 - 0.1) = \SI{0.46}{dB}
+\]
+\textbf{Why:} \(-10\)\,dB sounds bad but loses only 10\% of the power. Chasing \(-30\)\,dB at the center frequency buys almost nothing; bandwidth matters more.
+\end{ex}
+
+\subsection{Measuring gain with two identical antennas}
+A one-port VNA measurement gives match, not gain. With two identical patches facing each other at distance \(R\), measure \(S_{21}\) and use the Friis transmission equation:
+\[
+G_{\text{dBi}} = \frac{1}{2}\left[S_{21,\text{dB}} + 20\log_{10}\!\left(\frac{4\pi R}{\lambda}\right)\right]
+\]
+\begin{ex}{expected reading at 1 m}
+\(R = \SI{1}{m}\), \(\lambda = \SI{51.7}{mm}\), so \(20\log_{10}(4\pi\cdot 1/0.0517) = \SI{47.7}{dB}\). If the patches really have \SI{4.65}{dBi}, you will read
+\[
+S_{21} = 2(4.65) - 47.7 = \SI{-38.4}{dB}
+\]
+Far-field check: \(R > 2D^2/\lambda = 2(0.04)^2/0.0517 = \SI{6}{cm}\) and \(R \gg \lambda\), so 1\,m is fine.
+
+\textbf{Why:} this turns the NanoVNA into a gain-measurement system. Calibrate at the cable ends, keep the path clear of metal, and repeat at a few distances to check consistency.
+\end{ex}
+
+%=====================================================================
+\section{Adding an LNA}\label{sec:lna}
+
+\subsection{The LNA as a two-port}
+An LNA is described by four S-parameters (from its datasheet \texttt{.s2p} file or your own measurement):
+\[
+\begin{bmatrix} b_1 \\ b_2 \end{bmatrix} = \begin{bmatrix} S_{11} & S_{12} \\ S_{21} & S_{22} \end{bmatrix}\begin{bmatrix} a_1 \\ a_2 \end{bmatrix}
+\]
+\(a\) are waves going in and \(b\) are waves coming out. \(S_{21}\) is gain, \(S_{11}\) and \(S_{22}\) are input and output match, and \(S_{12}\) is reverse leakage (isolation). The examples below use a typical 5.8\,GHz LNA: \(S_{11} = 0.25\angle{-60^\circ}\), \(S_{21} = 10\angle 90^\circ\) (20\,dB), \(S_{12} = 0.03\angle 30^\circ\), \(S_{22} = 0.3\angle{-40^\circ}\).
+
+\subsection{Stability: check before anything else}
+An amplifier with gain and some reverse leakage can oscillate for certain source or load impedances. Your antenna is not exactly 50\,\(\Omega\), so check.
+\begin{ex}{Rollett stability factor}
+\[
+\Delta = S_{11}S_{22} - S_{12}S_{21}, \qquad K = \frac{1 - |S_{11}|^2 - |S_{22}|^2 + |\Delta|^2}{2|S_{12}S_{21}|}
+\]
+Unconditionally stable if \(K > 1\) and \(|\Delta| < 1\). With the values above:
+\[
+|\Delta| = 0.36, \qquad K = \frac{1 - 0.0625 - 0.09 + 0.130}{2\cdot 0.3} = 1.63
+\]
+The single-number test \(\mu = \dfrac{1-|S_{11}|^2}{|S_{22} - \Delta S_{11}^*| + |S_{12}S_{21}|} = 1.77 > 1\) agrees.
+
+\textbf{Why:} if \(K < 1\), some antenna impedance (for example a detuned patch near metal on the drone) could turn your receiver into a transmitter on its own. Check over the whole band the LNA has gain, not just 5.8\,GHz.
+\end{ex}
+
+\subsection{Gain with a real antenna in front}
+The datasheet \(|S_{21}|^2\) assumes a perfect 50\,\(\Omega\) source. With the antenna as source (\(\Gamma_S\)) and a load \(\Gamma_L\):
+\[
+G_T = \frac{|S_{21}|^2\,(1-|\Gamma_S|^2)(1-|\Gamma_L|^2)}{\left|(1-S_{11}\Gamma_S)(1-S_{22}\Gamma_L) - S_{12}S_{21}\Gamma_S\Gamma_L\right|^2}
+\]
+\begin{ex}{antenna at the band edge}
+\(\Gamma_S = 0.316\) (antenna at \(-10\)\,dB), \(\Gamma_L = 0\) (receiver matched). Depending on the phase of \(\Gamma_S\):
+\[
+\Gamma_S = 0.316\angle 0^\circ:\; G_T = \SI{19.9}{dB} \qquad \Gamma_S = 0.316\angle 180^\circ:\; G_T = \SI{19.2}{dB}
+\]
+\textbf{Why:} a mismatch costs a phase-dependent amount, not one fixed number. Cable length between antenna and LNA changes that phase, so it can change your measured gain.
+\end{ex}
+
+\subsection{Antenna--LNA mismatch in general}
+\[
+M = \frac{(1-|\Gamma_A|^2)(1-|\Gamma_{\text{in}}|^2)}{|1 - \Gamma_A\Gamma_{\text{in}}|^2}
+\]
+\begin{ex}{best and worst case}
+Antenna \(|\Gamma_A| = 0.316\) (\(-10\)\,dB), LNA input \(|\Gamma_{\text{in}}| = 0.251\) (\(-12\)\,dB).
+\[
+M_{\text{best}} = \frac{0.9\cdot 0.937}{(1-0.079)^2} = 0.995 \;(\SI{-0.02}{dB}) \qquad
+M_{\text{worst}} = \frac{0.9\cdot 0.937}{(1+0.079)^2} = 0.724 \;(\SI{-1.40}{dB})
+\]
+\textbf{Why:} the two reflections can add or cancel. Mounting the LNA right at the antenna removes the cable between them, so this uncertainty is fixed and small.
+\end{ex}
+
+\subsection{Noise figure depends on the source match}
+LNAs are not designed for minimum noise at 50\,\(\Omega\) exactly. The datasheet gives \(NF_{\min}\), \(\Gamma_{\text{opt}}\), and \(R_n\):
+\[
+F = F_{\min} + \frac{4R_n}{Z_0}\,\frac{|\Gamma_S - \Gamma_{\text{opt}}|^2}{(1-|\Gamma_S|^2)\,|1+\Gamma_{\text{opt}}|^2}
+\]
+\begin{ex}{the antenna changes the LNA's noise figure}
+\(NF_{\min} = \SI{0.8}{dB}\) (\(F_{\min} = 1.20\)), \(R_n = \SI{10}{\ohm}\), \(Z_0 = \SI{50}{\ohm}\), \(\Gamma_{\text{opt}} = 0.3\angle 45^\circ\).
+\begin{gather*}
+\Gamma_S = 0\;(50\,\Omega):\; NF = \SI{0.97}{dB}, \qquad \Gamma_S = 0.316\angle 0^\circ:\; NF = \SI{0.92}{dB},\\ \Gamma_S = 0.316\angle 180^\circ:\; NF = \SI{1.44}{dB}
+\end{gather*}
+\textbf{Why:} a slightly mismatched antenna can even help or hurt noise by half a dB. Best match (maximum gain) and best noise are different points on the Smith chart; LNA design trades between them.
+\end{ex}
+
+\subsection{Cascaded noise figure (Friis)}\label{sec:friis}
+\[
+F_{\text{tot}} = F_1 + \frac{F_2-1}{G_1} + \frac{F_3-1}{G_1G_2} + \cdots, \qquad T_e = 290\,(F-1)\;\text{K}
+\]
+For a passive lossy part (cable, filter) with loss \(L\): \(F = L\) and \(G = 1/L\).
+\begin{ex}{three receiver chains}
+Cable \SI{0.5}{dB}; LNA \(NF = \SI{1.0}{dB}\), \(G = \SI{20}{dB}\); bandpass filter \SI{1.5}{dB}; SDR \(NF = \SI{6}{dB}\).
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Order & \(NF_{\text{tot}}\) & \(T_e\) & Noise floor in 20\,MHz \\
+\midrule
+cable \(\to\) LNA \(\to\) filter \(\to\) SDR & \SI{1.66}{dB} & \SI{135}{K} & \SI{-99.4}{dBm} \\
+cable \(\to\) filter \(\to\) LNA \(\to\) SDR & \SI{3.10}{dB} & \SI{302}{K} & \SI{-97.9}{dBm} \\
+cable \(\to\) filter \(\to\) SDR (no LNA) & \SI{8.00}{dB} & \SI{1540}{K} & \SI{-93.0}{dBm} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Noise floor: \(N = -174 + 10\log_{10}B + NF\) dBm, with \(B = \SI{20}{MHz}\) giving \(10\log_{10}B = \SI{73}{dB}\).
+
+\textbf{Why:} the first stage sets the noise. The LNA buys 6.3\,dB of sensitivity, which is the same as more than doubling the antenna's range for a radio link. A filter goes first only when strong out-of-band signals would otherwise overload the LNA.
+\end{ex}
+
+\subsection{Sensitivity and dynamic range}
+\[
+P_{\min} = -174 + 10\log_{10}B + NF + \text{SNR}_{\text{req}}, \qquad
+\text{SFDR} = \tfrac{2}{3}\left(\text{IIP3} - N\right)
+\]
+\begin{ex}{spurious-free dynamic range}
+IIP3 is the third-order intercept at the LNA input: here \SI{-10}{dBm}. Noise floor \(N = -174 + 73 + 2 = \SI{-99}{dBm}\) (20\,MHz, NF 2\,dB).
+\[
+\text{SFDR} = \tfrac{2}{3}(-10 + 99) = \SI{59}{dB}
+\]
+\textbf{Why:} this is the range between the weakest signal you can see and the strongest one that does not create false signals. In EW it often matters more than noise figure, because a strong nearby emitter produces intermodulation products that look like real emitters. Wider bandwidth lets in more strong signals, which is the filtering trade-off.
+\end{ex}
+
+\subsection{Measuring an LNA on a VNA}
+\begin{itemize}[leftmargin=*]
+\item Set the VNA output low (about \SI{-30}{dBm}) so the LNA stays linear; check that \(S_{21}\) does not change when you drop the power another 10\,dB.
+\item Power the LNA through its bias tee or supply pins before connecting; an unbiased LNA reads as a lossy, reflective part.
+\item Add an attenuator on port 2 if the VNA's receiver could be overdriven (input power plus gain must stay below its limit).
+\item Calibrate (SOLT) at the cable ends, then measure all four S-parameters and save a \texttt{.s2p} file.
+\item Combine with the antenna in software: cascading two-ports is done with T-parameters, or in Python with \texttt{scikit-rf} (\texttt{lna ** filt} cascades two networks).
+\item Noise figure needs a noise source or a VNA with a noise option; S-parameters alone do not give it.
+\end{itemize}
+
+%=====================================================================
+\section{Arrays and EW extras}
+
+\begin{ex}{element spacing without grating lobes}
+\[
+d \leq \frac{\lambda_{\min}}{1 + |\sin\theta_{\max}|}
+\]
+For a 2--6\,GHz array, \(\lambda_{\min} = \SI{50}{mm}\) (at 6\,GHz); steering to \(\theta_{\max} = 45^\circ\):
+\[
+d \leq \frac{50}{1+0.707} = \SI{29.3}{mm}
+\]
+\textbf{Why:} spacing is set by the highest frequency. Too wide and a second full-strength beam appears, which gives a false bearing in DF.
+\end{ex}
+
+\begin{ex}{beam squint with phase shifts}
+\[
+\sin\theta(f) = \frac{f_0}{f}\sin\theta_0
+\]
+Phases set to steer \(\theta_0 = 30^\circ\) at \(f_0 = \SI{4}{GHz}\):
+\[
+f = \SI{6}{GHz}: \sin\theta = \tfrac{4}{6}(0.5) = 0.333 \to 19.5^\circ \qquad f = \SI{2}{GHz}: \sin\theta = 1 \to 90^\circ
+\]
+\textbf{Why:} a phase shift is only the right delay at one frequency. Wideband arrays need true time delay, which digital beamforming does for free by delaying samples instead of shifting phase.
+\end{ex}
+
+\begin{ex}{cable phase matching}
+\[
+\Delta\phi = 360^\circ\,\frac{\Delta\ell}{\lambda_g}, \qquad \lambda_g = \frac{\lambda_0}{\sqrt{\varepsilon_r}}
+\]
+PTFE coax: \(\varepsilon_r = 2.1\), so \(\lambda_g = 51.7/\sqrt{2.1} = \SI{35.7}{mm}\) at 5.8\,GHz. A \SI{1}{mm} length difference gives \(360\cdot 1/35.7 = 10^\circ\).
+\textbf{Why:} 10\(^\circ\) of phase error is several degrees of bearing error in a 2-element interferometer. Calibrate every channel with a known source, and re-check after anything moves.
+\end{ex}
+
+\textbf{Polarization.} Mismatch loss is \(\text{PLF} = \cos^2\psi\) for two linear antennas at angle \(\psi\): 45\(^\circ\) costs 3\,dB, 90\(^\circ\) is ideally a null. A linear antenna receiving a circular signal always loses 3\,dB. EW receivers often use circular or dual-polarized antennas so they never miss a signal because of its orientation.
+
+\textbf{ADC.} Ideal dynamic range \(\text{SNR} = 6.02N + 1.76\) dB. The Pluto's 12-bit converter gives \SI{74}{dB} in theory (less in practice), which caps how weak a signal can be detected next to a strong one in the same sampled band.
+
+%=====================================================================
+\section{Things that are easy to overlook}
+\begin{itemize}[leftmargin=*]
+\item \textbf{Copper loss is not in the simulation.} openEMS used perfect conductors; real copper (and its surface roughness) costs a few more percent of efficiency, more on rough FR4 foil.
+\item \textbf{Solder mask} shifts resonance down by roughly 1--2\% if left over the patch. The design assumes bare copper.
+\item \textbf{Mesh convergence.} Re-run with a finer mesh; if the resonance moves more than about 0.5\%, the mesh was too coarse.
+\item \textbf{The SMA transition} adds a little inductance and reflection; it was modeled as an ideal port.
+\item \textbf{Ground plane size} changes back radiation and slightly shifts resonance. The 40\,mm board is about \(0.8\lambda\).
+\item \textbf{Design Dk versus process Dk.} Rogers lists 3.48 (process) and 3.66 (design); JLCPCB lists 3.48. The simulation used 3.66, as Rogers recommends for design.
+\item \textbf{Nearby objects.} Hands, tables, and the drone's carbon frame detune the patch. Measure on a foam block, far from metal.
+\item \textbf{Antenna noise temperature.} Pointed at the ground the antenna sees about 290\,K; at clear sky much less. It adds to the receiver's \(T_e\).
+\item \textbf{Mutual coupling} between array elements changes each element's match and pattern. Measure \(S_{21}\) between neighbors.
+\item \textbf{Phase center} matters for DF: the point the wave appears to come from can move with frequency and angle.
+\item \textbf{Aliasing.} Anything outside the SDR's sampled band but inside the antenna's bandwidth can fold into your data. The analog filter is what stops it.
+\end{itemize}
+
+%=====================================================================
+\section{Videos and reading}
+\begin{itemize}[leftmargin=*]
+\item \textbf{HackadayU, Introduction to Antenna Basics (Karen Rucker).} Class 4 covers slots, patches, circularly polarized patches, microstrip lines and Vivaldis: \url{https://classcentral.com/course/youtube-hackadayu-introduction-to-antenna-basics-class-4-139436}. Class 2 covers testing, VSWR, network analyzers and S-parameters: \url{https://classcentral.com/course/youtube-hackadayu-introduction-to-antenna-basics-class-2-139438}. Series announcement: \url{https://hackaday.com/2021/07/15/new-video-series-learning-antenna-basics-with-karen-rucker}
+\item \textbf{Ansys Innovation Space, microstrip patch lessons} (free): introduction \url{https://innovationspace.ansys.com/courses/?p=42736} and patch metrics \url{https://innovationspace.ansys.com/courses/?p=42738}
+\item \textbf{W2AEW (Alan Wolke) on YouTube} for Smith charts and VNAs: \url{http://www.youtube.com/w2aew}; his Smith chart notes: \url{https://www.qsl.net/w2aew/youtube/Basics_of_Smith_Charts_W2AEW_2018.pdf}
+\item \textbf{Keysight, Smith Chart Basics and VNA Paperclip Test:} \url{https://www.keysight.com/il/en/learn/course.smith-chart-basics-vna-paperclip-test.html}
+\item \textbf{Copper Mountain, What are S-Parameters?} \url{https://coppermountaintech.com/video-what-are-s-parameters}
+\item \textbf{Rohde \& Schwarz, Understanding the Smith chart:} \url{https://rohde-schwarz.com/pt/_257989.html}; \textbf{Understanding noise figure:} \url{https://www.rohde-schwarz.com/tr/_258367.html}
+\item \textbf{MathWorks, ultra-wideband Vivaldi design example (3.1--10.6\,GHz):} \url{https://mathworks.com/help/antenna/ug/design-an-internally-matched-ultra-wideband-vivaldi-antenna.html}
+\item \textbf{Rogers RO4350B data:} \url{https://rogerscorp.com/advanced-electronics-solutions/ro4000-series-laminates/ro4350b-laminates}
+\item \textbf{antenna-theory.com, rectangular patch:} \url{https://antenna-theory.com/antennas/patches/antenna.php}
+\item \textbf{Books:} Balanis, \emph{Antenna Theory} (ch.~14, microstrip); Pozar, \emph{Microwave Engineering} (ch.~4 S-parameters, ch.~10 noise, ch.~12 amplifier design).
+\end{itemize}
+
+\end{document}
