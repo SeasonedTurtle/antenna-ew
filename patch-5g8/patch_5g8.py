@@ -70,6 +70,19 @@ pat.AddBox([x0, yn, z], [xi, patch_W / 2, z], priority=10)                    # 
 pat.AddBox([x0, -patch_W / 2, z], [xi, -yn, z], priority=10)                  # lower tab
 pat.AddBox([-sub_L / 2, -feed_w / 2, z], [xi, feed_w / 2, z], priority=10)    # feed line
 
+# optional: top-side SMA ground pads with vias to the bottom ground (PADS=1)
+if os.environ.get("PADS") == "1":
+    pg = CSX.AddMetal("sma_gnd")
+    px0, px1 = -sub_L / 2, -sub_L / 2 + 4.0
+    for sgn in (1, -1):
+        pin = float(os.environ.get("PAD_IN", 2.1)); ya, yb = sorted((sgn * pin, sgn * 3.6))
+        pg.AddBox([px0, ya, sub_h], [px1, yb, sub_h], priority=10)
+        for vx in (px0 + 1.2, px0 + 3.0):
+            yc = sgn * 2.85
+            pg.AddBox([vx - 0.3, yc - 0.3, 0], [vx + 0.3, yc + 0.3, sub_h], priority=10)
+        mesh.AddLine("y", [ya, yb])
+    mesh.AddLine("x", [px1])
+
 # mesh lines on all metal edges (with 1/3-2/3 rule-ish refinement)
 for v in [x0, x1, xi, -sub_L / 2, sub_L / 2]:
     mesh.AddLine("x", v)
