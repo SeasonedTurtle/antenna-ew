@@ -1,0 +1,6 @@
+Design f0 5.800 GHz, FBW 12%, 3rd-order 0.5 dB Chebyshev, SCALE 0.965
+Peak S21 -2.80 dB at 5.942 GHz; -3 dB passband 5.374-6.216 GHz (centre 5.795 GHz)
+S21 at f0: -3.03 dB, S11 at f0: -16.9 dB
+Board 37.0 x 34.4 mm
+  S21 at 2.440 GHz: -39.6 dB
+  S21 at 5.800 GHz: -3.0 dB

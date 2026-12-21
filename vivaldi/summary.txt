@@ -1,0 +1,6 @@
+0.915 GHz: S11 -11.2 dB, Dmax 2.6 dBi, efficiency 73 %, realized gain toward +y 0.5 dBi
+1.270 GHz: S11 -7.9 dB, Dmax 4.6 dBi, efficiency 76 %, realized gain toward +y -3.0 dBi
+2.440 GHz: S11 -10.8 dB, Dmax 7.5 dBi, efficiency 74 %, realized gain toward +y 5.8 dBi
+5.800 GHz: S11 -11.7 dB, Dmax 6.6 dBi, efficiency 71 %, realized gain toward +y 4.8 dBi
+S11 < -10 dB from 0.63 GHz
+Geometry: W=150.0 LA=130.0 R=0.045 LE=0.35 Y0=55.0 board 150.0 x 185.0 mm, FR4 h=1.6
