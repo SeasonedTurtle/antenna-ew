@@ -5,7 +5,7 @@ Geometry matches the openEMS model (patch_5g8.py with PADS=1).
 """
 import os
 
-BOARD = 40.0          # mm, square
+BOARD = float(os.environ.get("BOARD", 30.0))  # mm, square
 OX, OY = 100.0, 100.0  # KiCad page offset of the board's top-left corner
 C = BOARD / 2
 
@@ -17,10 +17,10 @@ def P(x, y):
 
 VARIANTS = [
     # name, L, W, inset, feed width, pad inner edge, thickness, material label
-    ("patch58_fr4_L10p30", 10.30, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
-    ("patch58_fr4_L10p45", 10.45, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
-    ("patch58_fr4_L10p60", 10.60, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
-    ("patch58_ro4350b_L11p65", 11.65, 16.94, 4.3, 3.34, 2.4, 1.52, "RO4350B"),
+    ("patch58_30mm_fr4_L10p65", 10.65, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
+    ("patch58_30mm_fr4_L10p80", 10.80, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
+    ("patch58_30mm_fr4_L10p95", 10.95, 15.74, 3.2, 3.06, 2.3, 1.6, "FR4"),
+    ("patch58_30mm_ro4350b_L11p85", 11.85, 16.94, 3.6, 3.34, 2.4, 1.52, "RO4350B"),
 ]
 GAP = 1.0        # notch gap each side of the feed
 PAD_OUT = 3.6    # SMA ground pad outer edge (from feed centreline)
@@ -77,10 +77,9 @@ def board(name, L, W, inset, fw, pad_in, h, mat):
     out.append(rect(-C, -C, C, C, "F.Mask"))
     out.append(rect(-C, -6, -C + 6, 6, "B.Mask"))
     # labels in empty corners
-    out.append(text(f"5.8GHz patch {mat} {h}mm", -18.5, 16.5, size=1.0))
-    out.append(text(f"L={L:.2f} W={W:.2f} inset={inset}", -18.5, 18.3, size=1.0))
-    out.append(text("SMA", -18.5, -8.5, size=1.0))
-    out.append(text("SeasonedTurtle/antenna-ew", 18.5, 17.5, layer="B.SilkS", size=0.8))
+    out.append(text(f"5.8G {mat} L{L:.2f}", -C + 1.2, C - 1.5, size=0.8))
+    out.append(text("SMA", -C + 1.2, -6.0, size=0.8))
+    out.append(text("SeasonedTurtle/antenna-ew", C - 1.0, C - 1.5, layer="B.SilkS", size=0.8))
     out.append(")\n")
     os.makedirs(name, exist_ok=True)
     with open(os.path.join(name, name + ".kicad_pcb"), "w") as f:

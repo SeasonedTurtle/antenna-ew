@@ -1,0 +1,8 @@
+Resonance: 5.810 GHz, S11 = -27.1 dB
+Zin at resonance: 54.3 +1.7j ohm
+-10 dB bandwidth: 5.730-5.890 GHz (160 MHz)
+Directivity: 6.90 dBi
+Radiation efficiency: 87 %
+Realized gain: 6.31 dBi
+3 dB beamwidth: E-plane 88 deg, H-plane 80 deg
+Geometry (mm): patch 11.85 x 16.94, inset 3.6, gap 1.0, feed 3.34, board 30.0 x 30.0, substrate er=3.66 tand=0.0037 h=1.524

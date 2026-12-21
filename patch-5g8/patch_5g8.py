@@ -29,7 +29,7 @@ patch_W = float(os.environ.get("PATCH_W", 15.74))  # width (y)
 inset   = float(os.environ.get("INSET", 3.2))     # inset-feed depth
 gap     = 1.0                   # notch gap each side of feed
 feed_w  = float(os.environ.get("FEED_W", 3.06))   # 50 ohm microstrip width
-sub_L, sub_W = 40.0, 40.0       # board size
+sub_L = sub_W = float(os.environ.get("BOARD", 40.0))  # board size
 unit = 1e-3
 out = os.path.abspath(os.environ.get("OUT", "results"))
 os.makedirs(out, exist_ok=True)
